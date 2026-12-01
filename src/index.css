@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-system, system-ui, sans-serif;
+  --font-display: "Oswald", "Inter", ui-sans-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --page: #f4f7f5;
+  --surface: #ffffff;
+  --surface-muted: #edf2ee;
+  --text: #14201c;
+  --muted: #5b6b64;
+  --border: rgba(20, 32, 28, 0.09);
+  --hero: linear-gradient(160deg, #0d1f19 0%, #0b1512 55%, #10241b 100%);
+  --hero-text: #f2f7f3;
+  --hero-muted: #9db8ab;
+  --shadow: 0 10px 30px rgba(16, 42, 32, 0.08);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #070d0a;
+  --surface: #101915;
+  --surface-muted: #17241d;
+  --text: #e9f2ec;
+  --muted: #93a79c;
+  --border: rgba(233, 242, 236, 0.09);
+  --hero: linear-gradient(160deg, #0d1f19 0%, #08110d 55%, #0e241a 100%);
+  --hero-text: #f2f7f3;
+  --hero-muted: #9db8ab;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+html, body {
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display { font-family: var(--font-display); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.surface-muted { background: var(--surface-muted); }
+.text-muted { color: var(--muted); }
+.border-theme { border-color: var(--border); }
+.hero-card {
+  background: var(--hero);
+  color: var(--hero-text);
+  border-radius: 28px;
+  box-shadow: 0 24px 50px rgba(6, 24, 17, 0.35);
+}
+.ring-glow { filter: drop-shadow(0 0 14px rgba(45, 212, 130, 0.45)); }
+input, textarea, select { color-scheme: inherit; }
