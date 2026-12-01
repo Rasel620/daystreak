@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppData, Attempt, DAY_MS, RANKS, ThemeChoice, durationLabel, formatDateTime,
-  formatRange, last7Days, loadData, nextRank, quoteOfTheDay, rankForDays,
+  last7Days, loadData, nextRank, quoteOfTheDay, rankForDays,
   saveData, uid, wholeDays,
 } from './lib'
 
@@ -74,8 +74,9 @@ export default function App() {
     m: Math.floor((elapsed % 3_600_000) / 60_000),
     s: Math.floor((elapsed % 60_000) / 1000),
   }
+  // Overall progress toward the next rank threshold (not just within the tier).
   const ringProgress = upcoming
-    ? Math.min(1, (elapsed - rank.days * DAY_MS) / ((upcoming.days - rank.days) * DAY_MS))
+    ? Math.min(1, days / upcoming.days)
     : 1
 
   const stats = useMemo(() => {
@@ -223,10 +224,17 @@ export default function App() {
             <div className="mt-3 flex justify-between">
               {week.map((d, i) => (
                 <div key={i} className="flex flex-col items-center gap-1.5">
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm ${d.clean ? 'text-[#07130d]' : 'surface-muted text-muted'}`}
-                    style={d.clean ? { background: 'linear-gradient(120deg,#14b8a6,#22c55e)' } : undefined}>
-                    {d.clean ? '✓' : '·'}
-                  </span>
+                  {d.relapsed ? (
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full text-base font-bold text-white"
+                      style={{ background: 'linear-gradient(120deg,#f43f5e,#e5484d)' }}>
+                      ✕
+                    </span>
+                  ) : (
+                    <span className={`flex h-9 w-9 items-center justify-center rounded-full ${d.clean ? 'text-base font-bold text-white' : 'surface-muted text-sm text-muted'}`}
+                      style={d.clean ? { background: 'linear-gradient(120deg,#14b8a6,#22c55e)' } : undefined}>
+                      {d.clean ? '✓' : '·'}
+                    </span>
+                  )}
                   <span className={`text-[11px] ${d.isToday ? 'font-bold' : 'text-muted'}`}>{d.label}</span>
                 </div>
               ))}
@@ -283,6 +291,7 @@ export default function App() {
           data={data}
           onBack={() => setView('counter')}
           onChange={update}
+          onStart={() => setView('counter')}
         />
       )}
       {view === 'settings' && (
@@ -334,11 +343,11 @@ function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
           rows={3}
           className="surface-muted mt-4 w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none"
         />
-        <button onClick={() => onConfirm(note)} className="mt-4 w-full rounded-2xl bg-[#e5484d] py-3 font-semibold text-white">
-          Reset counter
-        </button>
-        <button onClick={onCancel} className="mt-2.5 w-full rounded-2xl py-3 font-semibold text-[#07130d]" style={{ background: 'linear-gradient(120deg,#14b8a6,#22c55e 55%,#a3e635)' }}>
+        <button onClick={onCancel} className="mt-4 w-full rounded-2xl py-3.5 font-semibold text-[#07130d]" style={{ background: 'linear-gradient(120deg,#14b8a6,#22c55e 55%,#a3e635)' }}>
           Keep going
+        </button>
+        <button onClick={() => onConfirm(note)} className="mt-2.5 w-full rounded-2xl border border-[#e5484d]/50 py-2.5 text-sm font-medium text-[#e5484d]">
+          Reset counter
         </button>
       </div>
     </div>
@@ -376,6 +385,7 @@ function RankView({ days, onBack }: { days: number; onBack: () => void }) {
                 <span className={`block text-[15px] font-semibold ${isCurrent ? 'text-amber-500' : ''}`}>{r.name}</span>
                 <span className="block text-xs text-muted">{r.days === 0 ? 'Start your streak' : `Reach ${r.days} days`}</span>
               </span>
+              {!achieved && <span className="text-xs font-medium text-muted">{r.days - days} {r.days - days === 1 ? 'day' : 'days'} away</span>}
               {isCurrent && <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#1a1405]">CURRENT</span>}
               {!isCurrent && achieved && <span className="text-lg text-emerald-500">✓</span>}
               {!isCurrent && !achieved && (
@@ -389,7 +399,7 @@ function RankView({ days, onBack }: { days: number; onBack: () => void }) {
   )
 }
 
-function HistoryView({ data, onBack, onChange }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void }) {
+function HistoryView({ data, onBack, onChange, onStart }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const longestMs = data.attempts.reduce((max, a) => Math.max(max, a.endedAt - a.startedAt), 0)
 
@@ -403,8 +413,18 @@ function HistoryView({ data, onBack, onChange }: { data: AppData; onBack: () => 
       <SubHeader title="History" onBack={onBack} />
       {data.attempts.length === 0 ? (
         <div className="card p-8 text-center">
-          <p className="font-display text-lg font-semibold">No past attempts yet</p>
+          <div className="surface-muted mx-auto flex h-20 w-20 items-center justify-center rounded-full text-teal-500">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3.5 2" /></svg>
+          </div>
+          <p className="font-display mt-4 text-lg font-semibold">No past attempts yet</p>
           <p className="mt-1 text-sm text-muted">When a streak ends, it will be saved here with your note.</p>
+          <button
+            onClick={onStart}
+            className="mt-5 rounded-2xl px-6 py-3 font-semibold text-[#07130d]"
+            style={{ background: 'linear-gradient(120deg,#14b8a6,#22c55e 55%,#a3e635)' }}
+          >
+            Start your streak
+          </button>
         </div>
       ) : (
         <>
@@ -418,8 +438,7 @@ function HistoryView({ data, onBack, onChange }: { data: AppData; onBack: () => 
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="font-display text-2xl font-semibold">{durationLabel(ms)}</div>
-                      <div className="mt-0.5 text-xs text-muted">{formatRange(a.startedAt, a.endedAt)}</div>
-                      <div className="mt-0.5 text-[11px] text-muted">{formatDateTime(a.startedAt)} → {formatDateTime(a.endedAt)}</div>
+                      <div className="mt-0.5 text-xs text-muted">{formatDateTime(a.startedAt)} → {formatDateTime(a.endedAt)}</div>
                     </div>
                     <button onClick={() => remove(a.id)} aria-label="Delete attempt" className="surface-muted flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7" /></svg>
@@ -458,8 +477,11 @@ function NoteEditor({ note, onSave }: { note: string; onSave: (note: string) => 
   const [draft, setDraft] = useState(note)
   if (!editing) {
     return note ? (
-      <button onClick={() => { setDraft(note); setEditing(true) }} className="surface-muted mt-3 block w-full rounded-xl px-3 py-2.5 text-left text-sm">
-        {note} <span className="text-muted">✎</span>
+      <button onClick={() => { setDraft(note); setEditing(true) }} className="surface-muted mt-3 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm">
+        <span className="flex-1">{note}</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-theme text-muted" aria-label="Edit note">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
+        </span>
       </button>
     ) : (
       <button onClick={() => { setDraft(''); setEditing(true) }} className="mt-3 text-sm font-medium text-teal-600 dark:text-teal-400">
@@ -482,6 +504,8 @@ function NoteEditor({ note, onSave }: { note: string; onSave: (note: string) => 
 function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void }) {
   const [habit, setHabit] = useState(data.settings.habitName)
   const habitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [habitSaved, setHabitSaved] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const setSettings = (patch: Partial<AppData['settings']>) =>
@@ -489,8 +513,14 @@ function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () =>
 
   const onHabitChange = (value: string) => {
     setHabit(value)
+    setHabitSaved(false)
     if (habitTimer.current) clearTimeout(habitTimer.current)
-    habitTimer.current = setTimeout(() => setSettings({ habitName: value.trim() }), 400)
+    if (savedTimer.current) clearTimeout(savedTimer.current)
+    habitTimer.current = setTimeout(() => {
+      setSettings({ habitName: value.trim() })
+      setHabitSaved(true)
+      savedTimer.current = setTimeout(() => setHabitSaved(false), 2000)
+    }, 400)
   }
 
   const exportData = () => {
@@ -535,6 +565,7 @@ function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () =>
           placeholder="e.g. Smoking, Social media, Sugar…"
           className="surface-muted mt-3 w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none"
         />
+        {habitSaved && <p className="mt-2 text-xs font-semibold text-emerald-500">Saved ✓</p>}
       </section>
 
       <section className="card mt-4 p-5">

@@ -137,23 +137,45 @@ export function durationLabel(ms: number): string {
   return `${days}d ${hours}h`
 }
 
-/** Clean = that calendar day falls inside the current streak or any past attempt. */
-export function isCleanDay(dayStart: number, data: AppData, now: number): boolean {
-  const dayEnd = dayStart + DAY_MS
-  const overlaps = (from: number, to: number) => from < dayEnd && to >= dayStart
-  if (data.currentStart !== null && overlaps(data.currentStart, now)) return true
-  return data.attempts.some((a) => overlaps(a.startedAt, a.endedAt))
+function dayFloor(ts: number): number {
+  const d = new Date(ts)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
 }
 
-export function last7Days(data: AppData, now: number): { label: string; clean: boolean; isToday: boolean }[] {
-  const out: { label: string; clean: boolean; isToday: boolean }[] = []
+/**
+ * Clean = that calendar day falls inside the current streak, or inside a past
+ * attempt BEFORE its end day. The calendar day a streak ended (relapse day)
+ * is NOT clean — the attempt only covers up to the start of that day.
+ */
+export function isCleanDay(dayStart: number, data: AppData, now: number): boolean {
+  const dayEnd = dayStart + DAY_MS
+  const overlaps = (from: number, to: number) => from < dayEnd && to > dayStart
+  if (data.currentStart !== null && overlaps(data.currentStart, now)) return true
+  return data.attempts.some((a) => {
+    const cleanUntil = dayFloor(a.endedAt)
+    return cleanUntil > a.startedAt && overlaps(a.startedAt, cleanUntil)
+  })
+}
+
+/** True when that calendar day is the day a past attempt ended (relapse day). */
+export function isRelapseDay(dayStart: number, data: AppData): boolean {
+  return data.attempts.some((a) => dayFloor(a.endedAt) === dayStart)
+}
+
+const WEEKDAY_2 = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+
+export function last7Days(data: AppData, now: number): { label: string; clean: boolean; relapsed: boolean; isToday: boolean }[] {
+  const out: { label: string; clean: boolean; relapsed: boolean; isToday: boolean }[] = []
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
   for (let i = 6; i >= 0; i--) {
     const dayStart = today.getTime() - i * DAY_MS
+    const clean = isCleanDay(dayStart, data, now)
     out.push({
-      label: new Date(dayStart).toLocaleDateString(undefined, { weekday: 'narrow' }),
-      clean: isCleanDay(dayStart, data, now),
+      label: WEEKDAY_2[new Date(dayStart).getDay()],
+      clean,
+      relapsed: !clean && isRelapseDay(dayStart, data),
       isToday: i === 0,
     })
   }
