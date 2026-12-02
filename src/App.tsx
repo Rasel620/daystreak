@@ -119,9 +119,9 @@ export default function App() {
   const RING_C = 2 * Math.PI * RING_R
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-md px-4 pb-8 pt-5 sm:max-w-lg">
+    <div className="pt-safe pb-safe mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 sm:max-w-lg">
       {view === 'counter' && (
-        <div className="flex min-h-[calc(100vh-3.25rem)] flex-col">
+        <div className="flex w-full flex-1 flex-col">
           <header className="flex items-center justify-between">
             <span className="text-[22px] font-medium tracking-wide">DayStreak</span>
             <button
@@ -139,8 +139,8 @@ export default function App() {
           )}
 
           {/* Ring + edge reset tab */}
-          <div className="relative mt-12">
-            <div className="relative mx-auto w-full max-w-[340px]">
+          <div className="relative mt-10">
+            <div className="relative mx-auto w-[min(330px,82vw,50dvh)]">
               <svg className="h-auto w-full" viewBox="0 0 200 200">
                 <circle cx="100" cy="100" r={RING_R} fill="none" stroke="var(--track)" strokeWidth="8" />
                 <circle
@@ -152,7 +152,7 @@ export default function App() {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-serif text-[52px] font-bold leading-none">
+                <span className="font-serif text-[clamp(2.5rem,12vw,3.25rem)] font-bold leading-none">
                   {days} {days === 1 ? 'day' : 'days'}
                 </span>
                 <span className="mt-3 text-lg tabular-nums text-muted">{timerText}</span>
@@ -192,14 +192,14 @@ export default function App() {
 
           {/* Quote */}
           {data.settings.showQuotes && (
-            <figure className="mx-auto mt-12 max-w-sm px-2 text-center">
+            <figure className="mx-auto mt-10 max-w-sm px-2 text-center">
               <blockquote className="font-serif text-lg italic leading-relaxed">“{quote.text}”</blockquote>
               {quote.author && <figcaption className="mt-3 text-sm text-muted">- {quote.author}</figcaption>}
             </figure>
           )}
 
           {/* Bottom navigation pills */}
-          <nav className="mt-auto flex gap-4 pt-12">
+          <nav className="mt-auto flex gap-4 pt-10">
             <button
               onClick={() => setView('rank')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
@@ -265,7 +265,7 @@ function BackdateForm({ onStart }: { onStart: (ts: number) => void }) {
 function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: (note: string) => void }) {
   const [note, setNote] = useState('')
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }} onClick={onCancel}>
       <div className="card w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-xl font-semibold">End this streak?</h2>
         <p className="mt-1.5 text-sm text-muted">
@@ -297,10 +297,25 @@ function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
   )
 }
 
+function BackIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5" />
+      <path d="M12 19l-7-7 7-7" />
+    </svg>
+  )
+}
+
 function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <header className="mb-5 flex items-center gap-3">
-      <button onClick={onBack} aria-label="Back" className="-ml-1 p-1 text-2xl leading-none">←</button>
+    <header className="mb-5 flex items-center gap-1.5">
+      <button
+        onClick={onBack}
+        aria-label="Back"
+        className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+      >
+        <BackIcon />
+      </button>
       <h1 className="text-2xl font-medium">{title}</h1>
     </header>
   )
@@ -563,7 +578,7 @@ function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () =>
 
       <section className="card mt-4 p-5">
         <h2 className="text-sm font-semibold">Your data</h2>
-        <p className="mt-0.5 text-xs text-muted">Everything is stored only in this browser — no account, no server.</p>
+        <p className="mt-0.5 text-xs text-muted">Everything is stored only on this device — no account, no server.</p>
         <button onClick={exportData} className="surface-muted mt-3 w-full rounded-full py-3 text-sm font-semibold">
           Export my data (JSON)
         </button>

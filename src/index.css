@@ -7,6 +7,10 @@
 
 :root {
   color-scheme: light;
+  /* Shell padding that always clears the Android gesture/status bars
+     (env() is 0 in a normal browser, so these fall back to the design values). */
+  --pad-top: max(1.25rem, env(safe-area-inset-top, 0px));
+  --pad-bottom: max(2rem, env(safe-area-inset-bottom, 0px));
   --page: #eaeaea;
   --surface: #ffffff;
   --surface-muted: #ececec;
@@ -54,6 +58,8 @@ html, body {
   background: var(--surface);
   border-radius: 18px;
 }
+.pt-safe { padding-top: var(--pad-top); }
+.pb-safe { padding-bottom: var(--pad-bottom); }
 .surface-muted { background: var(--surface-muted); }
 .text-muted { color: var(--muted); }
 .border-theme { border-color: var(--border); }
