@@ -259,19 +259,23 @@ export default function App() {
             <button
               onClick={() => goView('settings')}
               aria-label={s.settings}
-              className="flex h-9 w-9 items-center justify-center rounded-md border"
+              className="flex h-10 w-10 items-center justify-center rounded-md border"
               style={{ borderColor: 'var(--muted)' }}
             >
               <Gear />
             </button>
           </header>
 
+          {/* Middle group: centred vertically in the space between the
+              header and the bottom nav, so tall screens get no dead void
+              (my-auto margins collapse to 0 when space is tight). */}
+          <div className="my-auto flex flex-col">
           {data.settings.habitName && (
             <p className="mt-2 text-center text-[13px] text-muted">{s.breaking(data.settings.habitName)}</p>
           )}
 
           {/* Ring + edge reset tab */}
-          <div className="relative mt-4">
+          <div className="relative mt-2">
             <div className="relative mx-auto w-[min(320px,82vw,34dvh)]">
               <svg className="h-auto w-full" viewBox="0 0 200 200">
                 <circle cx="100" cy="100" r={RING_R} fill="none" stroke="var(--track)" strokeWidth="8" />
@@ -284,7 +288,7 @@ export default function App() {
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-serif text-[clamp(2.5rem,12vw,3.25rem)] font-bold leading-none">
+                <span className="lnum font-serif text-[clamp(2.5rem,12vw,3.25rem)] font-bold leading-none">
                   {s.counterDays(days)}
                 </span>
                 <span className="mt-3 text-lg tabular-nums text-muted">{timerText}</span>
@@ -304,7 +308,7 @@ export default function App() {
           </div>
 
           {!active && (
-            <div className="mx-auto mt-4 w-full max-w-[320px] text-center">
+            <div className="mx-auto mt-3 w-full max-w-[320px] text-center">
               <button
                 onClick={() => startStreak(Date.now())}
                 className="w-full rounded-full py-3.5 font-semibold text-white"
@@ -317,7 +321,7 @@ export default function App() {
                   if (showBackdate) navBack()
                   else { setShowBackdate(true); pushDismiss('backdate', () => setShowBackdate(false)) }
                 }}
-                className="mt-2 text-sm text-muted"
+                className="mt-1 w-full py-2.5 text-sm text-muted"
               >
                 {s.orStartEarlier}
               </button>
@@ -327,14 +331,15 @@ export default function App() {
 
           {/* Quote */}
           {data.settings.showQuotes && (
-            <figure className="mx-auto mt-4 max-w-sm px-2 text-center">
+            <figure className="mx-auto mt-2 max-w-sm px-2 text-center">
               <blockquote className="font-serif text-[17px] italic leading-relaxed">“{quote.text}”</blockquote>
               {quote.author && <figcaption className="mt-2 text-sm text-muted">- {quote.author}</figcaption>}
             </figure>
           )}
+          </div>
 
           {/* Bottom navigation pills */}
-          <nav className="mt-auto flex gap-4 pt-4">
+          <nav className="flex gap-4 pt-4">
             <button
               onClick={() => goView('rank')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
@@ -599,7 +604,7 @@ function HistoryView({ data, lang, stats, onBack, onChange, onStart, pushDismiss
               <>
                 <div className="fixed inset-0 z-40" onClick={navBack} />
                 <div
-                  className="absolute right-0 top-full z-50 mt-1 min-w-[180px] rounded-2xl py-1.5"
+                  className="absolute right-0 top-full z-50 mt-1 min-w-[180px] rounded-2xl border border-theme py-1.5"
                   style={{ background: 'var(--panel)', boxShadow: 'var(--shadow)' }}
                   role="menu"
                 >
@@ -650,16 +655,16 @@ function HistoryView({ data, lang, stats, onBack, onChange, onStart, pushDismiss
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div
-                      className="font-serif text-[22px] font-bold leading-tight"
+                      className="lnum font-serif text-[22px] font-bold leading-tight"
                       style={isLongest ? { color: 'var(--orange)' } : undefined}
                     >
                       {durationLabel(ms, lang)}
                     </div>
-                    <button onClick={() => remove(a.id)} aria-label={s.deleteAttempt} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted">
+                    <button onClick={() => remove(a.id)} aria-label={s.deleteAttempt} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7" /></svg>
                     </button>
                   </div>
-                  <div className="mt-1 text-sm text-muted">
+                  <div className="mt-1 text-[13px] text-muted min-[420px]:text-sm">
                     {formatHistoryDateTime(a.startedAt)} --&gt; {formatHistoryDateTime(a.endedAt)}
                   </div>
                   <NoteEditor
@@ -721,7 +726,7 @@ function NoteEditor({ note, lang, editing, onBeginEdit, onSave, onEndEdit }: { n
         </span>
       </button>
     ) : (
-      <button onClick={() => { setDraft(''); onBeginEdit() }} className="mt-2 text-sm font-medium" style={{ color: 'var(--accent)' }}>
+      <button onClick={() => { setDraft(''); onBeginEdit() }} className="mt-1 py-2.5 text-sm font-medium" style={{ color: 'var(--accent)' }}>
         {s.addNote}
       </button>
     )
@@ -731,8 +736,8 @@ function NoteEditor({ note, lang, editing, onBeginEdit, onSave, onEndEdit }: { n
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} autoFocus placeholder={s.notePlaceholder}
         className="surface-muted w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none" />
       <div className="mt-2 flex gap-2">
-        <button onClick={() => { onSave(draft.trim()); onEndEdit() }} className="rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>{s.save}</button>
-        <button onClick={onEndEdit} className="surface-muted rounded-full px-4 py-1.5 text-sm font-medium">{s.cancel}</button>
+        <button onClick={() => { onSave(draft.trim()); onEndEdit() }} className="rounded-full px-5 py-2.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>{s.save}</button>
+        <button onClick={onEndEdit} className="surface-muted rounded-full px-5 py-2.5 text-sm font-medium">{s.cancel}</button>
       </div>
     </div>
   )
@@ -747,7 +752,7 @@ function Segmented<T extends string>({ value, options, onPick }: { value: T; opt
           <button
             key={o.value}
             onClick={() => onPick(o.value)}
-            className="rounded-full px-3 py-1.5 text-[13px] font-medium"
+            className="flex min-h-10 items-center rounded-full px-2.5 text-[13px] font-medium min-[400px]:px-3"
             style={selected
               ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: 'var(--shadow)' }
               : { color: 'var(--muted)' }}
@@ -898,8 +903,8 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
       <section className="mt-5">
         {sectionLabel(s.appearanceSection)}
         <div className="mt-2 p-5" style={cardStyle}>
-          <div className="flex min-h-[52px] items-center justify-between gap-3">
-            <span className="text-sm font-semibold">{s.theme}</span>
+          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1.5">
+            <span className="min-w-0 text-sm font-semibold">{s.theme}</span>
             <Segmented
               value={data.settings.theme}
               onPick={(v) => setSettings({ theme: v })}
@@ -911,8 +916,8 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
             />
           </div>
           <div className="border-t" style={{ borderColor: 'var(--border)' }} />
-          <div className="flex min-h-[52px] items-center justify-between gap-3">
-            <span className="text-sm font-semibold">{s.language}</span>
+          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1.5">
+            <span className="min-w-0 text-sm font-semibold">{s.language}</span>
             <Segmented
               value={data.settings.language}
               onPick={(v) => setSettings({ language: v })}
@@ -923,8 +928,8 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
             />
           </div>
           <div className="border-t" style={{ borderColor: 'var(--border)' }} />
-          <div className="flex min-h-[52px] items-center justify-between gap-3">
-            <div>
+          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1.5">
+            <div className="min-w-0">
               <div className="text-sm font-semibold">{s.quoteToggle}</div>
               <div className="text-xs text-muted">{s.quoteToggleHelp}</div>
             </div>
@@ -933,10 +938,14 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
               aria-checked={data.settings.showQuotes}
               aria-label={s.quoteToggle}
               onClick={() => setSettings({ showQuotes: !data.settings.showQuotes })}
-              className="relative h-7 w-12 shrink-0 rounded-full transition"
-              style={{ background: data.settings.showQuotes ? 'var(--accent)' : '#9ca3af' }}
+              className="flex h-10 w-14 shrink-0 items-center justify-center"
             >
-              <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${data.settings.showQuotes ? 'left-[22px]' : 'left-0.5'}`} />
+              <span
+                className="relative h-7 w-12 shrink-0 rounded-full transition"
+                style={{ background: data.settings.showQuotes ? 'var(--accent)' : '#9ca3af' }}
+              >
+                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${data.settings.showQuotes ? 'left-[22px]' : 'left-0.5'}`} />
+              </span>
             </button>
           </div>
         </div>
@@ -982,8 +991,8 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
             <div className="rounded-xl border border-red-300 p-3">
               <p className="text-sm font-medium">{s.deleteConfirmBody}</p>
               <div className="mt-3 flex gap-2">
-                <button onClick={deleteAll} className="flex-1 rounded-full bg-[#e5484d] py-2 text-sm font-semibold text-white">{s.deleteConfirmYes}</button>
-                <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2 text-sm font-semibold">{s.cancel}</button>
+                <button onClick={deleteAll} className="flex-1 rounded-full bg-[#e5484d] px-2 py-2.5 text-sm font-semibold text-white">{s.deleteConfirmYes}</button>
+                <button onClick={navBack} className="surface-muted flex-1 rounded-full px-2 py-2.5 text-sm font-semibold">{s.cancel}</button>
               </div>
             </div>
           ) : (
