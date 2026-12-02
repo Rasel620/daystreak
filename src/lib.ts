@@ -66,6 +66,13 @@ export const RANKS: Rank[] = [
   { name: 'Knight-Captain', days: 30 },
   { name: 'Knight-Champion', days: 60 },
   { name: 'Champion of the Light', days: 90 },
+  { name: 'Commander', days: 120 },
+  { name: 'Conqueror', days: 150 },
+  { name: 'Marshal', days: 180 },
+  { name: 'Field Marshal', days: 240 },
+  { name: 'Grand Marshal', days: 300 },
+  { name: 'High Overlord', days: 365 },
+  { name: 'The Immortal', days: 500 },
 ]
 
 export function rankForDays(days: number): Rank {
@@ -109,6 +116,16 @@ export function quoteOfTheDay(date = new Date()): Quote {
   const start = new Date(date.getFullYear(), 0, 0)
   const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86_400_000)
   return QUOTES[dayOfYear % QUOTES.length]
+}
+
+/** Index of a random quote, never equal to `exclude` (pass -1 for no exclusion). */
+export function randomQuoteIndex(exclude: number): number {
+  const n = QUOTES.length
+  if (n <= 1) return 0
+  if (exclude < 0 || exclude >= n) return Math.floor(Math.random() * n)
+  // Pick from the n-1 slots other than `exclude`, then shift past it.
+  const i = Math.floor(Math.random() * (n - 1))
+  return i >= exclude ? i + 1 : i
 }
 
 export const DAY_MS = 86_400_000

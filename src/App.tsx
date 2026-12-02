@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  AppData, Attempt, DAY_MS, RANKS, ThemeChoice, durationLabel,
-  loadData, nextRank, quoteOfTheDay, rankForDays,
+  AppData, Attempt, DAY_MS, QUOTES, RANKS, ThemeChoice, durationLabel,
+  loadData, nextRank, randomQuoteIndex, rankForDays,
   saveData, uid, wholeDays,
 } from './lib'
 
@@ -70,6 +70,16 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now())
   const [showRelapse, setShowRelapse] = useState(false)
   const [showBackdate, setShowBackdate] = useState(false)
+  // Motivational quote: a random one is picked on load and again each time
+  // the user returns to the counter view. It never repeats back-to-back and
+  // never changes while the counter is on screen.
+  const [quoteIdx, setQuoteIdx] = useState(() => randomQuoteIndex(-1))
+  const prevViewRef = useRef<View>('counter')
+  useEffect(() => {
+    const prev = prevViewRef.current
+    prevViewRef.current = view
+    if (view === 'counter' && prev !== 'counter') setQuoteIdx((p) => randomQuoteIndex(p))
+  }, [view])
   const update = (next: AppData) => { setData(next); saveData(next) }
 
   // ---- History-API navigation --------------------------------------------
@@ -217,7 +227,7 @@ export default function App() {
     return { longest, totalAttempts: data.attempts.length + (data.currentStart !== null ? 1 : 0), totalClean }
   }, [data, elapsed, days])
 
-  const quote = quoteOfTheDay(new Date(now))
+  const quote = QUOTES[quoteIdx]
   const active = data.currentStart !== null
 
   const startStreak = (startTs: number) => {
@@ -398,35 +408,49 @@ function BackdateForm({ onStart }: { onStart: (ts: number) => void }) {
 function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: (note: string) => void }) {
   const [note, setNote] = useState('')
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }} onClick={onCancel}>
-      <div className="card w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-xl font-semibold">End this streak?</h2>
-        <p className="mt-1.5 text-sm text-muted">
-          This attempt will be saved to your history. Add a short note about what happened — it helps you come back stronger.
-        </p>
-        <textarea
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={onCancel}>
+      <div
+        className="w-full max-w-[340px] p-6"
+        style={{ background: 'var(--panel)', borderRadius: '24px', boxShadow: 'var(--shadow)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-[22px] font-normal">Reset</h2>
+        <input
+          type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="What went wrong? (e.g. Stressful day)"
-          rows={3}
-          className="surface-muted mt-4 w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none"
+          placeholder="reason/short note"
+          className="mt-5 w-full rounded-lg border border-theme px-3.5 py-3 text-[15px] outline-none"
+          style={{ background: 'transparent', color: 'var(--text)' }}
         />
-        <button
-          onClick={onCancel}
-          className="mt-4 w-full rounded-full py-3.5 font-semibold text-white"
-          style={{ background: 'var(--accent)' }}
-        >
-          Keep going
-        </button>
-        <button
-          onClick={() => onConfirm(note)}
-          className="mt-2.5 w-full rounded-full border py-2.5 text-sm font-medium"
-          style={{ borderColor: 'rgba(255,82,82,0.55)', color: 'var(--red)' }}
-        >
-          Reset counter
-        </button>
+        <div className="mt-5 flex items-center justify-end gap-1">
+          <button
+            onClick={onCancel}
+            className="rounded-md px-4 py-2.5 text-[15px]"
+            style={{ color: 'var(--text)' }}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => onConfirm(note)}
+            className="rounded-md px-4 py-2.5 text-[15px]"
+            style={{ color: 'var(--text)' }}
+          >
+            Reset
+          </button>
+        </div>
       </div>
     </div>
+  )
+}
+
+function DotsIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="5" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="12" cy="19" r="1.8" />
+    </svg>
   )
 }
 
@@ -439,7 +463,7 @@ function BackIcon({ size = 22 }: { size?: number }) {
   )
 }
 
-function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
+function SubHeader({ title, onBack, rightAction }: { title: string; onBack: () => void; rightAction?: ReactNode }) {
   return (
     <header className="mb-5 flex items-center gap-1.5">
       <button
@@ -450,6 +474,7 @@ function SubHeader({ title, onBack }: { title: string; onBack: () => void }) {
         <BackIcon />
       </button>
       <h1 className="text-2xl font-medium">{title}</h1>
+      {rightAction && <div className="ml-auto">{rightAction}</div>}
     </header>
   )
 }
@@ -499,6 +524,7 @@ interface Stats {
 
 function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, replaceDismiss, navBack }: { data: AppData; stats: Stats; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void } & LayerNav) {
   const [confirmClear, setConfirmClear] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const longestMs = data.attempts.reduce((max, a) => Math.max(max, a.endedAt - a.startedAt), 0)
 
@@ -515,15 +541,24 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
     setEditingId(id)
   }
 
-  const openClear = () => {
-    setConfirmClear(true)
-    if (editingId) {
-      // The confirmation takes over the editor's history layer.
-      replaceDismiss(`note:${editingId}`, 'history-clear', () => setConfirmClear(false))
-      setEditingId(null)
+  // The header ⋮ menu owns a history layer, so the phone's back button (or a
+  // tap outside) closes the menu before anything else — exactly one step.
+  const toggleMenu = () => {
+    if (menuOpen) {
+      navBack()
     } else {
-      pushDismiss('history-clear', () => setConfirmClear(false))
+      setMenuOpen(true)
+      pushDismiss('history-menu', () => setMenuOpen(false))
     }
+  }
+
+  // Choosing "Clear history" hands the menu's history layer over to the
+  // confirmation (same pattern as the note editor -> confirmation swap), so
+  // one back press on the confirmation lands back in History, menu closed.
+  const chooseClear = () => {
+    setMenuOpen(false)
+    setConfirmClear(true)
+    replaceDismiss('history-menu', 'history-clear', () => setConfirmClear(false))
   }
 
   const remove = (id: string) => {
@@ -537,7 +572,41 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
 
   return (
     <div>
-      <SubHeader title="History" onBack={onBack} />
+      <SubHeader
+        title="History"
+        onBack={onBack}
+        rightAction={data.attempts.length > 0 ? (
+          <div className="relative">
+            <button
+              onClick={toggleMenu}
+              aria-label="History options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full"
+            >
+              <DotsIcon />
+            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={navBack} />
+                <div
+                  className="absolute right-0 top-full z-50 mt-1 min-w-[180px] rounded-2xl py-1.5"
+                  style={{ background: 'var(--panel)', boxShadow: 'var(--shadow)' }}
+                  role="menu"
+                >
+                  <button
+                    onClick={chooseClear}
+                    className="block w-full px-4 py-2.5 text-left text-[15px]"
+                    role="menuitem"
+                  >
+                    Clear history
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : undefined}
+      />
 
       <p className="mb-5 text-center text-sm text-muted">
         Longest {wholeDays(stats.longest)}d · {stats.totalAttempts} {stats.totalAttempts === 1 ? 'attempt' : 'attempts'} · {stats.totalClean} clean {stats.totalClean === 1 ? 'day' : 'days'}
@@ -595,20 +664,36 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
               )
             })}
           </div>
-          {confirmClear ? (
-            <div className="card mt-5 border border-red-300 p-4">
-              <p className="text-sm font-medium">Clear all history? This cannot be undone.</p>
-              <div className="mt-3 flex gap-2">
-                <button onClick={() => { onChange({ ...data, attempts: [] }); navBack() }} className="flex-1 rounded-full bg-[#e5484d] py-2.5 text-sm font-semibold text-white">Yes, clear all</button>
-                <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2.5 text-sm font-semibold">Cancel</button>
-              </div>
-            </div>
-          ) : (
-            <button onClick={openClear} className="mt-5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
-              Clear history
-            </button>
-          )}
         </>
+      )}
+
+      {confirmClear && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={navBack}>
+          <div
+            className="w-full max-w-[340px] p-6"
+            style={{ background: 'var(--panel)', borderRadius: '24px', boxShadow: 'var(--shadow)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-[22px] font-normal">Clear all history?</h2>
+            <p className="mt-3 text-sm text-muted">All past attempts will be deleted. This cannot be undone.</p>
+            <div className="mt-5 flex items-center justify-end gap-1">
+              <button
+                onClick={navBack}
+                className="rounded-md px-4 py-2.5 text-[15px]"
+                style={{ color: 'var(--text)' }}
+              >
+                No
+              </button>
+              <button
+                onClick={() => { onChange({ ...data, attempts: [] }); navBack() }}
+                className="rounded-md px-4 py-2.5 text-[15px]"
+                style={{ color: 'var(--text)' }}
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
@@ -729,7 +814,7 @@ function SettingsView({ data, onBack, onChange, pushDismiss, navBack, exitToRoot
 
         <div className="mt-5 flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold">Daily quote</div>
+            <div className="text-sm font-semibold">Motivational quote</div>
             <div className="text-xs text-muted">Show the motivational quote on the counter</div>
           </div>
           <button
