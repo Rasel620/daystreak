@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  AppData, Attempt, DAY_MS, QUOTES, RANKS, ThemeChoice, durationLabel,
-  loadData, nextRank, randomQuoteIndex, rankForDays,
+  AppData, Attempt, DAY_MS, Language, QUOTES, RANKS, STRINGS, ThemeChoice, durationLabel,
+  loadData, nextRank, parseBackup, randomQuoteIndex, rankForDays,
   saveData, uid, wholeDays,
 } from './lib'
 
@@ -229,6 +229,8 @@ export default function App() {
 
   const quote = QUOTES[quoteIdx]
   const active = data.currentStart !== null
+  const lang: Language = data.settings.language
+  const s = STRINGS[lang]
 
   const startStreak = (startTs: number) => {
     update({ ...data, currentStart: startTs })
@@ -256,7 +258,7 @@ export default function App() {
             <span className="text-[22px] font-medium tracking-wide">DayStreak</span>
             <button
               onClick={() => goView('settings')}
-              aria-label="Settings"
+              aria-label={s.settings}
               className="flex h-9 w-9 items-center justify-center rounded-md border"
               style={{ borderColor: 'var(--muted)' }}
             >
@@ -265,7 +267,7 @@ export default function App() {
           </header>
 
           {data.settings.habitName && (
-            <p className="mt-2 text-center text-[13px] text-muted">Breaking: {data.settings.habitName}</p>
+            <p className="mt-2 text-center text-[13px] text-muted">{s.breaking(data.settings.habitName)}</p>
           )}
 
           {/* Ring + edge reset tab */}
@@ -283,7 +285,7 @@ export default function App() {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="font-serif text-[clamp(2.5rem,12vw,3.25rem)] font-bold leading-none">
-                  {days} {days === 1 ? 'day' : 'days'}
+                  {s.counterDays(days)}
                 </span>
                 <span className="mt-3 text-lg tabular-nums text-muted">{timerText}</span>
               </div>
@@ -292,7 +294,7 @@ export default function App() {
             {active && (
               <button
                 onClick={() => { setShowRelapse(true); pushDismiss('relapse', () => setShowRelapse(false)) }}
-                aria-label="Reset counter"
+                aria-label={s.resetCounter}
                 className="absolute -right-4 top-1/2 flex h-14 w-[68px] -translate-y-1/2 items-center justify-center rounded-l-full"
                 style={{ background: 'var(--red)', color: '#1f2a37' }}
               >
@@ -308,7 +310,7 @@ export default function App() {
                 className="w-full rounded-full py-3.5 font-semibold text-white"
                 style={{ background: 'var(--accent)' }}
               >
-                Start my streak
+                {s.startMyStreak}
               </button>
               <button
                 onClick={() => {
@@ -317,9 +319,9 @@ export default function App() {
                 }}
                 className="mt-2 text-sm text-muted"
               >
-                or start from an earlier date
+                {s.orStartEarlier}
               </button>
-              {showBackdate && <BackdateForm onStart={startStreak} />}
+              {showBackdate && <BackdateForm onStart={startStreak} lang={lang} />}
             </div>
           )}
 
@@ -338,23 +340,24 @@ export default function App() {
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
               style={{ background: 'var(--pill)', boxShadow: 'var(--shadow)' }}
             >
-              <StarIcon /> My Rank
+              <StarIcon /> {s.myRank}
             </button>
             <button
               onClick={() => goView('history')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
               style={{ background: 'var(--pill)', boxShadow: 'var(--shadow)' }}
             >
-              <HistoryIcon /> History
+              <HistoryIcon /> {s.history}
             </button>
           </nav>
         </div>
       )}
 
-      {view === 'rank' && <RankView days={days} onBack={navBack} />}
+      {view === 'rank' && <RankView days={days} onBack={navBack} lang={lang} />}
       {view === 'history' && (
         <HistoryView
           data={data}
+          lang={lang}
           stats={stats}
           onBack={navBack}
           onChange={update}
@@ -367,6 +370,7 @@ export default function App() {
       {view === 'settings' && (
         <SettingsView
           data={data}
+          lang={lang}
           onBack={navBack}
           onChange={update}
           pushDismiss={pushDismiss}
@@ -375,16 +379,17 @@ export default function App() {
         />
       )}
 
-      {showRelapse && <RelapseModal onCancel={navBack} onConfirm={relapse} />}
+      {showRelapse && <RelapseModal onCancel={navBack} onConfirm={relapse} lang={lang} />}
     </div>
   )
 }
 
-function BackdateForm({ onStart }: { onStart: (ts: number) => void }) {
+function BackdateForm({ onStart, lang }: { onStart: (ts: number) => void; lang: Language }) {
   const [value, setValue] = useState('')
+  const s = STRINGS[lang]
   return (
     <div className="surface-muted mt-4 rounded-2xl p-4 text-left">
-      <label className="text-xs text-muted">When did you start?</label>
+      <label className="text-xs text-muted">{s.whenDidYouStart}</label>
       <input
         type="datetime-local"
         value={value}
@@ -399,14 +404,15 @@ function BackdateForm({ onStart }: { onStart: (ts: number) => void }) {
         className="mt-3 w-full rounded-full py-2.5 text-sm font-semibold text-white disabled:opacity-40"
         style={{ background: 'var(--accent)' }}
       >
-        Start from this date
+        {s.startFromThisDate}
       </button>
     </div>
   )
 }
 
-function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: (note: string) => void }) {
+function RelapseModal({ onCancel, onConfirm, lang }: { onCancel: () => void; onConfirm: (note: string) => void; lang: Language }) {
   const [note, setNote] = useState('')
+  const s = STRINGS[lang]
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={onCancel}>
       <div
@@ -414,12 +420,12 @@ function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
         style={{ background: 'var(--panel)', borderRadius: '24px', boxShadow: 'var(--shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-[22px] font-normal">Reset</h2>
+        <h2 className="text-[22px] font-normal">{s.reset}</h2>
         <input
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="reason/short note"
+          placeholder={s.resetNotePlaceholder}
           className="mt-5 w-full rounded-lg border border-theme px-3.5 py-3 text-[15px] outline-none"
           style={{ background: 'transparent', color: 'var(--text)' }}
         />
@@ -429,14 +435,14 @@ function RelapseModal({ onCancel, onConfirm }: { onCancel: () => void; onConfirm
             className="rounded-md px-4 py-2.5 text-[15px]"
             style={{ color: 'var(--text)' }}
           >
-            Cancel
+            {s.cancel}
           </button>
           <button
             onClick={() => onConfirm(note)}
             className="rounded-md px-4 py-2.5 text-[15px]"
             style={{ color: 'var(--text)' }}
           >
-            Reset
+            {s.reset}
           </button>
         </div>
       </div>
@@ -463,12 +469,12 @@ function BackIcon({ size = 22 }: { size?: number }) {
   )
 }
 
-function SubHeader({ title, onBack, rightAction }: { title: string; onBack: () => void; rightAction?: ReactNode }) {
+function SubHeader({ title, onBack, rightAction, lang }: { title: string; onBack: () => void; rightAction?: ReactNode; lang: Language }) {
   return (
     <header className="mb-5 flex items-center gap-1.5">
       <button
         onClick={onBack}
-        aria-label="Back"
+        aria-label={STRINGS[lang].back}
         className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
       >
         <BackIcon />
@@ -479,11 +485,12 @@ function SubHeader({ title, onBack, rightAction }: { title: string; onBack: () =
   )
 }
 
-function RankView({ days, onBack }: { days: number; onBack: () => void }) {
+function RankView({ days, onBack, lang }: { days: number; onBack: () => void; lang: Language }) {
   const current = rankForDays(days)
+  const s = STRINGS[lang]
   return (
     <div>
-      <SubHeader title="My Rank" onBack={onBack} />
+      <SubHeader title={s.myRank} onBack={onBack} lang={lang} />
       <div className="flex flex-col gap-3">
         {RANKS.map((r) => {
           const achieved = days >= r.days
@@ -505,8 +512,8 @@ function RankView({ days, onBack }: { days: number; onBack: () => void }) {
               </div>
               <div className="mx-auto mt-2.5 h-px w-3/5" style={{ background: 'var(--border)' }} />
               <div className="mt-2.5 text-sm text-muted">
-                {r.days === 0 ? 'Start your streak' : `Reach ${r.days} ${r.days === 1 ? 'day' : 'days'}`}
-                {!achieved && r.days > 0 && ` · ${r.days - days} ${r.days - days === 1 ? 'day' : 'days'} away`}
+                {r.days === 0 ? s.startYourStreak : s.reachDays(r.days)}
+                {!achieved && r.days > 0 && s.daysAway(r.days - days)}
               </div>
             </div>
           )
@@ -522,7 +529,8 @@ interface Stats {
   totalClean: number
 }
 
-function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, replaceDismiss, navBack }: { data: AppData; stats: Stats; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void } & LayerNav) {
+function HistoryView({ data, lang, stats, onBack, onChange, onStart, pushDismiss, replaceDismiss, navBack }: { data: AppData; lang: Language; stats: Stats; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void } & LayerNav) {
+  const s = STRINGS[lang]
   const [confirmClear, setConfirmClear] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -573,13 +581,14 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
   return (
     <div>
       <SubHeader
-        title="History"
+        title={s.history}
         onBack={onBack}
+        lang={lang}
         rightAction={data.attempts.length > 0 ? (
           <div className="relative">
             <button
               onClick={toggleMenu}
-              aria-label="History options"
+              aria-label={s.historyOptions}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full"
@@ -599,7 +608,7 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
                     className="block w-full px-4 py-2.5 text-left text-[15px]"
                     role="menuitem"
                   >
-                    Clear history
+                    {s.clearHistory}
                   </button>
                 </div>
               </>
@@ -609,7 +618,7 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
       />
 
       <p className="mb-5 text-center text-sm text-muted">
-        Longest {wholeDays(stats.longest)}d · {stats.totalAttempts} {stats.totalAttempts === 1 ? 'attempt' : 'attempts'} · {stats.totalClean} clean {stats.totalClean === 1 ? 'day' : 'days'}
+        {s.statsLine(wholeDays(stats.longest), stats.totalAttempts, stats.totalClean)}
       </p>
 
       {data.attempts.length === 0 ? (
@@ -617,14 +626,14 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
           <div className="surface-muted mx-auto flex h-20 w-20 items-center justify-center rounded-full text-muted">
             <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3.5 2" /></svg>
           </div>
-          <p className="mt-4 text-lg font-semibold">No past attempts yet</p>
-          <p className="mt-1 text-sm text-muted">When a streak ends, it will be saved here with your note.</p>
+          <p className="mt-4 text-lg font-semibold">{s.noAttemptsTitle}</p>
+          <p className="mt-1 text-sm text-muted">{s.noAttemptsBody}</p>
           <button
             onClick={onStart}
             className="mt-5 rounded-full px-6 py-3 font-semibold text-white"
             style={{ background: 'var(--accent)' }}
           >
-            Start your streak
+            {s.startYourStreak}
           </button>
         </div>
       ) : (
@@ -644,9 +653,9 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
                       className="font-serif text-[22px] font-bold leading-tight"
                       style={isLongest ? { color: 'var(--orange)' } : undefined}
                     >
-                      {durationLabel(ms)}
+                      {durationLabel(ms, lang)}
                     </div>
-                    <button onClick={() => remove(a.id)} aria-label="Delete attempt" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted">
+                    <button onClick={() => remove(a.id)} aria-label={s.deleteAttempt} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7" /></svg>
                     </button>
                   </div>
@@ -655,6 +664,7 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
                   </div>
                   <NoteEditor
                     note={a.note}
+                    lang={lang}
                     editing={editingId === a.id}
                     onBeginEdit={() => beginEdit(a.id)}
                     onSave={(note) => setNote(a.id, note)}
@@ -674,22 +684,22 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
             style={{ background: 'var(--panel)', borderRadius: '24px', boxShadow: 'var(--shadow)' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-[22px] font-normal">Clear all history?</h2>
-            <p className="mt-3 text-sm text-muted">All past attempts will be deleted. This cannot be undone.</p>
+            <h2 className="text-[22px] font-normal">{s.clearAllTitle}</h2>
+            <p className="mt-3 text-sm text-muted">{s.clearAllBody}</p>
             <div className="mt-5 flex items-center justify-end gap-1">
               <button
                 onClick={navBack}
                 className="rounded-md px-4 py-2.5 text-[15px]"
                 style={{ color: 'var(--text)' }}
               >
-                No
+                {s.no}
               </button>
               <button
                 onClick={() => { onChange({ ...data, attempts: [] }); navBack() }}
                 className="rounded-md px-4 py-2.5 text-[15px]"
                 style={{ color: 'var(--text)' }}
               >
-                Yes
+                {s.yes}
               </button>
             </div>
           </div>
@@ -699,40 +709,72 @@ function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, repl
   )
 }
 
-function NoteEditor({ note, editing, onBeginEdit, onSave, onEndEdit }: { note: string; editing: boolean; onBeginEdit: () => void; onSave: (note: string) => void; onEndEdit: () => void }) {
+function NoteEditor({ note, lang, editing, onBeginEdit, onSave, onEndEdit }: { note: string; lang: Language; editing: boolean; onBeginEdit: () => void; onSave: (note: string) => void; onEndEdit: () => void }) {
   const [draft, setDraft] = useState(note)
+  const s = STRINGS[lang]
   if (!editing) {
     return note ? (
       <button onClick={() => { setDraft(note); onBeginEdit() }} className="mt-2 flex w-full items-center justify-between gap-3 py-1 text-left">
         <span className="flex-1 text-[15px] text-muted">{note}</span>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted" aria-label="Edit note">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted" aria-label={s.editNote}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
         </span>
       </button>
     ) : (
       <button onClick={() => { setDraft(''); onBeginEdit() }} className="mt-2 text-sm font-medium" style={{ color: 'var(--accent)' }}>
-        + Add note
+        {s.addNote}
       </button>
     )
   }
   return (
     <div className="mt-2">
-      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} autoFocus placeholder="What happened?"
+      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} autoFocus placeholder={s.notePlaceholder}
         className="surface-muted w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none" />
       <div className="mt-2 flex gap-2">
-        <button onClick={() => { onSave(draft.trim()); onEndEdit() }} className="rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>Save</button>
-        <button onClick={onEndEdit} className="surface-muted rounded-full px-4 py-1.5 text-sm font-medium">Cancel</button>
+        <button onClick={() => { onSave(draft.trim()); onEndEdit() }} className="rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>{s.save}</button>
+        <button onClick={onEndEdit} className="surface-muted rounded-full px-4 py-1.5 text-sm font-medium">{s.cancel}</button>
       </div>
     </div>
   )
 }
 
-function SettingsView({ data, onBack, onChange, pushDismiss, navBack, exitToRoot }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void; exitToRoot: () => void } & Omit<LayerNav, 'replaceDismiss'>) {
+function Segmented<T extends string>({ value, options, onPick }: { value: T; options: { value: T; label: string }[]; onPick: (v: T) => void }) {
+  return (
+    <div className="surface-muted flex shrink-0 rounded-full p-1">
+      {options.map((o) => {
+        const selected = o.value === value
+        return (
+          <button
+            key={o.value}
+            onClick={() => onPick(o.value)}
+            className="rounded-full px-3 py-1.5 text-[13px] font-medium"
+            style={selected
+              ? { background: 'var(--surface)', color: 'var(--text)', boxShadow: 'var(--shadow)' }
+              : { color: 'var(--muted)' }}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exitToRoot }: { data: AppData; lang: Language; onBack: () => void; onChange: (d: AppData) => void; exitToRoot: () => void } & Omit<LayerNav, 'replaceDismiss'>) {
+  const s = STRINGS[lang]
   const [habit, setHabit] = useState(data.settings.habitName)
   const habitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [habitSaved, setHabitSaved] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  // Restore-from-backup: a chosen file is parsed and validated first; the
+  // parsed data only replaces the live data after the confirmation dialog
+  // (a dismiss layer, so the phone's back button cancels it — one step).
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [pendingRestore, setPendingRestore] = useState<AppData | null>(null)
+  const [restoreMsg, setRestoreMsg] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null)
 
   const setSettings = (patch: Partial<AppData['settings']>) =>
     onChange({ ...data, settings: { ...data.settings, ...patch } })
@@ -770,93 +812,227 @@ function SettingsView({ data, onBack, onChange, pushDismiss, navBack, exitToRoot
     URL.revokeObjectURL(url)
   }
 
+  const showRestoreMsg = (kind: 'error' | 'ok', text: string) => {
+    setRestoreMsg({ kind, text })
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = setTimeout(() => setRestoreMsg(null), 3500)
+  }
+
+  const onBackupFile = async (file: File) => {
+    try {
+      const text = typeof file.text === 'function'
+        ? await file.text()
+        : await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result ?? ''))
+            reader.onerror = () => reject(reader.error)
+            reader.readAsText(file)
+          })
+      const parsed = parseBackup(JSON.parse(text))
+      if (!parsed) {
+        showRestoreMsg('error', s.restoreError)
+        return
+      }
+      setRestoreMsg(null)
+      setPendingRestore(parsed)
+      pushDismiss('settings-restore', () => setPendingRestore(null))
+    } catch {
+      showRestoreMsg('error', s.restoreError)
+    }
+  }
+
+  const applyRestore = () => {
+    if (!pendingRestore) return
+    const restored = pendingRestore
+    // A habit-name autosave still in flight must not overwrite the backup,
+    // and the input must show the restored habit name afterwards.
+    if (habitTimer.current) clearTimeout(habitTimer.current)
+    if (savedTimer.current) clearTimeout(savedTimer.current)
+    setHabitSaved(false)
+    setHabit(restored.settings.habitName)
+    onChange(restored)
+    // Pop the confirmation's history layer; its closer clears pendingRestore.
+    navBack()
+    showRestoreMsg('ok', STRINGS[restored.settings.language].restoreSuccess)
+  }
+
   const deleteAll = () => {
-    onChange({ currentStart: null, attempts: [], settings: { habitName: '', theme: data.settings.theme, showQuotes: true } })
+    onChange({ currentStart: null, attempts: [], settings: { habitName: '', theme: data.settings.theme, showQuotes: true, language: data.settings.language } })
     setHabit('')
     // One history jump back to the base entry; popstate reconciliation
     // closes the confirmation layer and then the Settings view layer.
     exitToRoot()
   }
 
+  const sectionLabel = (text: string) => (
+    <h2 className="px-1 text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: 'var(--muted)' }}>
+      {text}
+    </h2>
+  )
+  const cardStyle: CSSProperties = {
+    background: 'var(--panel)',
+    border: '1px solid var(--border)',
+    borderRadius: '24px',
+  }
+
   return (
     <div>
-      <SubHeader title="Settings" onBack={onBack} />
+      <SubHeader title={s.settings} onBack={onBack} lang={lang} />
 
-      <section className="card p-5">
-        <label className="text-sm font-semibold" htmlFor="habit-name">Habit name</label>
-        <p className="mt-0.5 text-xs text-muted">What are you breaking free from? It shows on your counter.</p>
-        <input
-          id="habit-name"
-          value={habit}
-          onChange={(e) => onHabitChange(e.target.value)}
-          placeholder="e.g. Smoking, Social media, Sugar…"
-          className="surface-muted mt-3 w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none"
-        />
-        {habitSaved && <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--accent)' }}>Saved ✓</p>}
+      <section>
+        {sectionLabel(s.habitSection)}
+        <div className="mt-2 p-5" style={cardStyle}>
+          <label className="text-sm font-semibold" htmlFor="habit-name">{s.habitName}</label>
+          <p className="mt-0.5 text-xs text-muted">{s.habitHelp}</p>
+          <input
+            id="habit-name"
+            value={habit}
+            onChange={(e) => onHabitChange(e.target.value)}
+            placeholder={s.habitPlaceholder}
+            className="surface-muted mt-3 w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none"
+          />
+          {habitSaved && <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--accent)' }}>{s.saved}</p>}
+        </div>
       </section>
 
-      <section className="card mt-4 p-5">
-        <h2 className="text-sm font-semibold">Appearance</h2>
-        <div className="surface-muted mt-3 grid grid-cols-3 gap-1 rounded-full p-1">
-          {([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as [ThemeChoice, string][]).map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setSettings({ theme: value })}
-              className="rounded-full py-2 text-sm font-medium"
-              style={data.settings.theme === value
-                ? { background: 'var(--accent)', color: '#ffffff' }
-                : { color: 'var(--muted)' }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-5 flex items-center justify-between">
-          <div>
-            <div className="text-sm font-semibold">Motivational quote</div>
-            <div className="text-xs text-muted">Show the motivational quote on the counter</div>
+      <section className="mt-5">
+        {sectionLabel(s.appearanceSection)}
+        <div className="mt-2 p-5" style={cardStyle}>
+          <div className="flex min-h-[52px] items-center justify-between gap-3">
+            <span className="text-sm font-semibold">{s.theme}</span>
+            <Segmented
+              value={data.settings.theme}
+              onPick={(v) => setSettings({ theme: v })}
+              options={[
+                { value: 'system', label: s.themeSystem },
+                { value: 'light', label: s.themeLight },
+                { value: 'dark', label: s.themeDark },
+              ]}
+            />
           </div>
-          <button
-            role="switch"
-            aria-checked={data.settings.showQuotes}
-            onClick={() => setSettings({ showQuotes: !data.settings.showQuotes })}
-            className="relative h-7 w-12 shrink-0 rounded-full transition"
-            style={{ background: data.settings.showQuotes ? 'var(--accent)' : '#9ca3af' }}
-          >
-            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${data.settings.showQuotes ? 'left-[22px]' : 'left-0.5'}`} />
-          </button>
+          <div className="border-t" style={{ borderColor: 'var(--border)' }} />
+          <div className="flex min-h-[52px] items-center justify-between gap-3">
+            <span className="text-sm font-semibold">{s.language}</span>
+            <Segmented
+              value={data.settings.language}
+              onPick={(v) => setSettings({ language: v })}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'bn', label: 'বাংলা' },
+              ]}
+            />
+          </div>
+          <div className="border-t" style={{ borderColor: 'var(--border)' }} />
+          <div className="flex min-h-[52px] items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-semibold">{s.quoteToggle}</div>
+              <div className="text-xs text-muted">{s.quoteToggleHelp}</div>
+            </div>
+            <button
+              role="switch"
+              aria-checked={data.settings.showQuotes}
+              aria-label={s.quoteToggle}
+              onClick={() => setSettings({ showQuotes: !data.settings.showQuotes })}
+              className="relative h-7 w-12 shrink-0 rounded-full transition"
+              style={{ background: data.settings.showQuotes ? 'var(--accent)' : '#9ca3af' }}
+            >
+              <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all ${data.settings.showQuotes ? 'left-[22px]' : 'left-0.5'}`} />
+            </button>
+          </div>
         </div>
       </section>
 
-      <section className="card mt-4 p-5">
-        <h2 className="text-sm font-semibold">Your data</h2>
-        <p className="mt-0.5 text-xs text-muted">Everything is stored only on this device — no account, no server.</p>
-        <button onClick={exportData} className="surface-muted mt-3 w-full rounded-full py-3 text-sm font-semibold">
-          Export my data (JSON)
-        </button>
-        {confirmDelete ? (
-          <div className="mt-3 rounded-xl border border-red-300 p-3">
-            <p className="text-sm font-medium">Delete all data? Your streak, history and settings will be wiped.</p>
-            <div className="mt-3 flex gap-2">
-              <button onClick={deleteAll} className="flex-1 rounded-full bg-[#e5484d] py-2 text-sm font-semibold text-white">Yes, delete everything</button>
-              <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2 text-sm font-semibold">Cancel</button>
+      <section className="mt-5">
+        {sectionLabel(s.yourDataSection)}
+        <div className="mt-2 p-5" style={cardStyle}>
+          <p className="text-xs text-muted">{s.yourDataHelp}</p>
+          <button onClick={exportData} className="surface-muted mt-3 w-full rounded-full py-3 text-sm font-semibold">
+            {s.exportData}
+          </button>
+          <button onClick={() => fileInputRef.current?.click()} className="surface-muted mt-2.5 w-full rounded-full py-3 text-sm font-semibold">
+            {s.restoreData}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              // Reset the input so picking the same file again re-triggers.
+              e.target.value = ''
+              if (file) void onBackupFile(file)
+            }}
+          />
+          {restoreMsg && (
+            <p
+              className="mt-2 text-xs font-semibold"
+              style={{ color: restoreMsg.kind === 'error' ? 'var(--red)' : 'var(--accent)' }}
+            >
+              {restoreMsg.text}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="mt-5">
+        {sectionLabel(s.dangerSection)}
+        <div className="mt-2 p-5" style={cardStyle}>
+          {confirmDelete ? (
+            <div className="rounded-xl border border-red-300 p-3">
+              <p className="text-sm font-medium">{s.deleteConfirmBody}</p>
+              <div className="mt-3 flex gap-2">
+                <button onClick={deleteAll} className="flex-1 rounded-full bg-[#e5484d] py-2 text-sm font-semibold text-white">{s.deleteConfirmYes}</button>
+                <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2 text-sm font-semibold">{s.cancel}</button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => { setConfirmDelete(true); pushDismiss('settings-delete', () => setConfirmDelete(false)) }} className="w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
+              {s.deleteAll}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="mt-5">
+        {sectionLabel(s.aboutSection)}
+        <div className="mt-2 p-5 text-center" style={cardStyle}>
+          <div className="font-serif text-xl font-bold">DayStreak — Streak Counter</div>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-muted">
+            {s.aboutTagline}
+          </p>
+          <p className="mt-2 text-xs text-muted">{s.version('1.0.0')}</p>
+        </div>
+      </section>
+
+      {pendingRestore && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={navBack}>
+          <div
+            className="w-full max-w-[340px] p-6"
+            style={{ background: 'var(--panel)', borderRadius: '24px', boxShadow: 'var(--shadow)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-[22px] font-normal">{s.restoreTitle}</h2>
+            <p className="mt-3 text-sm text-muted">{s.restoreBody}</p>
+            <div className="mt-5 flex items-center justify-end gap-1">
+              <button
+                onClick={navBack}
+                className="rounded-md px-4 py-2.5 text-[15px]"
+                style={{ color: 'var(--text)' }}
+              >
+                {s.no}
+              </button>
+              <button
+                onClick={applyRestore}
+                className="rounded-md px-4 py-2.5 text-[15px]"
+                style={{ color: 'var(--text)' }}
+              >
+                {s.yes}
+              </button>
             </div>
           </div>
-        ) : (
-          <button onClick={() => { setConfirmDelete(true); pushDismiss('settings-delete', () => setConfirmDelete(false)) }} className="mt-2.5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
-            Delete all data
-          </button>
-        )}
-      </section>
-
-      <section className="mt-8 p-5 text-center">
-        <div className="font-serif text-xl font-bold">DayStreak — Streak Counter</div>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-muted">
-          A simple, beautiful counter for people who want to change their lives and break bad habits — one day at a time.
-        </p>
-        <p className="mt-2 text-xs text-muted">Version 1.0.0</p>
-      </section>
+        </div>
+      )}
     </div>
   )
 }
