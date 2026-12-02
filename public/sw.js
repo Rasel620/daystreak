@@ -2,12 +2,17 @@
    Same-origin static assets are served cache-first; page navigations
    go to the network first and fall back to the cached app shell, so the
    streak counter (data lives in localStorage) keeps working offline. */
-const CACHE = 'daystreak-v1'
+const CACHE = 'daystreak-v2'
 const SHELL = ['/daystreak/', '/daystreak/index.html', '/daystreak/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE)
+      // cache: 'reload' so the precached shell never comes from a stale
+      // HTTP cache — the shell points at the current hashed bundle.
+      .then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
   )
 })
 

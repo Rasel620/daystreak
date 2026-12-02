@@ -107,6 +107,13 @@ export default function App() {
         // Browser "forward" back into a sub-view entry: restore that view.
         stackRef.current.push({ kind: 'view', view: st.view })
         setView(st.view)
+      } else if (stackRef.current.length < target) {
+        // Browser "forward" landed on a former dialog entry. Dialogs are
+        // not restored, so step back over the phantom entry to the one
+        // matching the live stack — otherwise the next back press would
+        // land on it and close nothing (a zero-step press). The Android
+        // app has no forward navigation, so this is browser-only hygiene.
+        window.history.go(stackRef.current.length - target)
       }
     }
     window.addEventListener('popstate', onPop)
@@ -248,12 +255,12 @@ export default function App() {
           </header>
 
           {data.settings.habitName && (
-            <p className="mt-3 text-center text-[13px] text-muted">Breaking: {data.settings.habitName}</p>
+            <p className="mt-2 text-center text-[13px] text-muted">Breaking: {data.settings.habitName}</p>
           )}
 
           {/* Ring + edge reset tab */}
-          <div className="relative mt-10">
-            <div className="relative mx-auto w-[min(330px,82vw,50dvh)]">
+          <div className="relative mt-4">
+            <div className="relative mx-auto w-[min(320px,82vw,34dvh)]">
               <svg className="h-auto w-full" viewBox="0 0 200 200">
                 <circle cx="100" cy="100" r={RING_R} fill="none" stroke="var(--track)" strokeWidth="8" />
                 <circle
@@ -285,7 +292,7 @@ export default function App() {
           </div>
 
           {!active && (
-            <div className="mx-auto mt-10 w-full max-w-[320px] text-center">
+            <div className="mx-auto mt-4 w-full max-w-[320px] text-center">
               <button
                 onClick={() => startStreak(Date.now())}
                 className="w-full rounded-full py-3.5 font-semibold text-white"
@@ -298,7 +305,7 @@ export default function App() {
                   if (showBackdate) navBack()
                   else { setShowBackdate(true); pushDismiss('backdate', () => setShowBackdate(false)) }
                 }}
-                className="mt-3 text-sm text-muted"
+                className="mt-2 text-sm text-muted"
               >
                 or start from an earlier date
               </button>
@@ -308,14 +315,14 @@ export default function App() {
 
           {/* Quote */}
           {data.settings.showQuotes && (
-            <figure className="mx-auto mt-10 max-w-sm px-2 text-center">
-              <blockquote className="font-serif text-lg italic leading-relaxed">“{quote.text}”</blockquote>
-              {quote.author && <figcaption className="mt-3 text-sm text-muted">- {quote.author}</figcaption>}
+            <figure className="mx-auto mt-4 max-w-sm px-2 text-center">
+              <blockquote className="font-serif text-[17px] italic leading-relaxed">“{quote.text}”</blockquote>
+              {quote.author && <figcaption className="mt-2 text-sm text-muted">- {quote.author}</figcaption>}
             </figure>
           )}
 
           {/* Bottom navigation pills */}
-          <nav className="mt-auto flex gap-4 pt-10">
+          <nav className="mt-auto flex gap-4 pt-4">
             <button
               onClick={() => goView('rank')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
