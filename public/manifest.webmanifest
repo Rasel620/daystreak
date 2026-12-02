@@ -1,0 +1,39 @@
+{
+  "background_color": "#000000",
+  "description": "A beautiful streak counter to help you break bad habits. Track your streak with a live timer, earn ranks, keep a history with notes, and stay motivated with daily quotes.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/daystreak/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/daystreak/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/daystreak/icons/icon-512-maskable.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/daystreak/favicon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/daystreak/",
+  "lang": "en",
+  "name": "DayStreak — Streak Counter",
+  "orientation": "portrait",
+  "scope": "/daystreak/",
+  "short_name": "DayStreak",
+  "start_url": "/daystreak/",
+  "theme_color": "#000000"
+}
