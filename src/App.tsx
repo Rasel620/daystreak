@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppData, Attempt, DAY_MS, RANKS, ThemeChoice, durationLabel,
   loadData, nextRank, quoteOfTheDay, rankForDays,
@@ -6,6 +6,18 @@ import {
 } from './lib'
 
 type View = 'counter' | 'rank' | 'history' | 'settings'
+
+/** One layer of in-app navigation that owns one pushed history entry. */
+type NavLayer =
+  | { kind: 'view'; view: View }
+  | { kind: 'dismiss'; id: string }
+
+/** History helpers handed to sub-views so their dialogs join the back stack. */
+interface LayerNav {
+  pushDismiss: (id: string, close: () => void) => void
+  replaceDismiss: (oldId: string, newId: string, close: () => void) => void
+  navBack: () => void
+}
 
 function Gear({ size = 19 }: { size?: number }) {
   return (
@@ -60,6 +72,105 @@ export default function App() {
   const [showBackdate, setShowBackdate] = useState(false)
   const update = (next: AppData) => { setData(next); saveData(next) }
 
+  // ---- History-API navigation --------------------------------------------
+  // The layer stack mirrors the history entries pushed above the base entry:
+  //   base (ds 0)  = counter view, nothing open -> back exits the app
+  //   view layer   = rank / history / settings is showing
+  //   dismiss layer = a dialog is open (relapse sheet, backdate form, note
+  //                   editor, inline confirmation)
+  // The Android hardware back button steps back through WebView history, so
+  // each press fires popstate and closes exactly the topmost layer. In-app
+  // back arrows and dialog buttons call history.back() too, so React state
+  // and the history stack can never drift apart.
+  const stackRef = useRef<NavLayer[]>([])
+  const closersRef = useRef(new Map<string, () => void>())
+
+  const closeTopLayer = useCallback(() => {
+    const top = stackRef.current.pop()
+    if (!top) return
+    if (top.kind === 'dismiss') {
+      const close = closersRef.current.get(top.id)
+      closersRef.current.delete(top.id)
+      close?.()
+    } else {
+      setView('counter')
+    }
+  }, [])
+
+  useEffect(() => {
+    window.history.replaceState({ ds: 0 }, '')
+    const onPop = (e: PopStateEvent) => {
+      const st = (e.state ?? {}) as { ds?: number; view?: View }
+      const target = typeof st.ds === 'number' ? st.ds : 0
+      while (stackRef.current.length > target) closeTopLayer()
+      if (stackRef.current.length < target && st.view) {
+        // Browser "forward" back into a sub-view entry: restore that view.
+        stackRef.current.push({ kind: 'view', view: st.view })
+        setView(st.view)
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [closeTopLayer])
+
+  const goView = (v: View) => {
+    stackRef.current.push({ kind: 'view', view: v })
+    window.history.pushState({ ds: stackRef.current.length, view: v }, '')
+    setView(v)
+  }
+
+  const pushDismiss = (id: string, close: () => void) => {
+    closersRef.current.set(id, close)
+    stackRef.current.push({ kind: 'dismiss', id })
+    window.history.pushState({ ds: stackRef.current.length }, '')
+  }
+
+  // Re-label the history layer owned by one dialog as another dialog's,
+  // without touching the browser history (used when one inline editor is
+  // swapped for another, or an editor gives way to a confirmation).
+  const replaceDismiss = (oldId: string, newId: string, close: () => void) => {
+    const layer = stackRef.current.find((l) => l.kind === 'dismiss' && l.id === oldId)
+    if (!layer || layer.kind !== 'dismiss') return
+    closersRef.current.delete(oldId)
+    closersRef.current.set(newId, close)
+    layer.id = newId
+  }
+
+  const navBack = () => {
+    if (stackRef.current.length > 0) window.history.back()
+  }
+
+  const exitToRoot = () => {
+    const d = stackRef.current.length
+    if (d > 0) window.history.go(-d)
+  }
+
+  // Close a dismiss layer from code rather than via popstate: pop it off the
+  // stack and run its closer, then step the browser history back to match —
+  // the resulting popstate finds the stack already at the target depth and
+  // closes nothing further.
+  const consumeDismiss = (id: string) => {
+    const top = stackRef.current[stackRef.current.length - 1]
+    if (!top || top.kind !== 'dismiss' || top.id !== id) return
+    stackRef.current.pop()
+    const close = closersRef.current.get(id)
+    closersRef.current.delete(id)
+    close?.()
+    window.history.back()
+  }
+
+  // Turn the top dismiss layer into a view layer in place, keeping the same
+  // history depth (relapse confirm: the sheet closes and History opens).
+  const transformTopDismissToView = (id: string, v: View): boolean => {
+    const top = stackRef.current[stackRef.current.length - 1]
+    if (!top || top.kind !== 'dismiss' || top.id !== id) return false
+    stackRef.current[stackRef.current.length - 1] = { kind: 'view', view: v }
+    closersRef.current.delete(id)
+    window.history.replaceState({ ds: stackRef.current.length, view: v }, '')
+    setView(v)
+    return true
+  }
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
@@ -104,7 +215,8 @@ export default function App() {
 
   const startStreak = (startTs: number) => {
     update({ ...data, currentStart: startTs })
-    setShowBackdate(false)
+    // Starting from the backdate form consumes its history layer.
+    if (showBackdate) consumeDismiss('backdate')
   }
 
   const relapse = (note: string) => {
@@ -112,7 +224,8 @@ export default function App() {
     const attempt: Attempt = { id: uid(), startedAt: data.currentStart, endedAt: Date.now(), note: note.trim() }
     update({ ...data, currentStart: null, attempts: [attempt, ...data.attempts] })
     setShowRelapse(false)
-    setView('history')
+    // The sheet's history layer becomes the History view's layer in place.
+    if (!transformTopDismissToView('relapse', 'history')) setView('history')
   }
 
   const RING_R = 90
@@ -125,7 +238,7 @@ export default function App() {
           <header className="flex items-center justify-between">
             <span className="text-[22px] font-medium tracking-wide">DayStreak</span>
             <button
-              onClick={() => setView('settings')}
+              onClick={() => goView('settings')}
               aria-label="Settings"
               className="flex h-9 w-9 items-center justify-center rounded-md border"
               style={{ borderColor: 'var(--muted)' }}
@@ -161,7 +274,7 @@ export default function App() {
 
             {active && (
               <button
-                onClick={() => setShowRelapse(true)}
+                onClick={() => { setShowRelapse(true); pushDismiss('relapse', () => setShowRelapse(false)) }}
                 aria-label="Reset counter"
                 className="absolute -right-4 top-1/2 flex h-14 w-[68px] -translate-y-1/2 items-center justify-center rounded-l-full"
                 style={{ background: 'var(--red)', color: '#1f2a37' }}
@@ -181,7 +294,10 @@ export default function App() {
                 Start my streak
               </button>
               <button
-                onClick={() => setShowBackdate((v) => !v)}
+                onClick={() => {
+                  if (showBackdate) navBack()
+                  else { setShowBackdate(true); pushDismiss('backdate', () => setShowBackdate(false)) }
+                }}
                 className="mt-3 text-sm text-muted"
               >
                 or start from an earlier date
@@ -201,14 +317,14 @@ export default function App() {
           {/* Bottom navigation pills */}
           <nav className="mt-auto flex gap-4 pt-10">
             <button
-              onClick={() => setView('rank')}
+              onClick={() => goView('rank')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
               style={{ background: 'var(--pill)', boxShadow: 'var(--shadow)' }}
             >
               <StarIcon /> My Rank
             </button>
             <button
-              onClick={() => setView('history')}
+              onClick={() => goView('history')}
               className="flex flex-1 items-center justify-center gap-2.5 rounded-full py-5 text-[15px] font-medium"
               style={{ background: 'var(--pill)', boxShadow: 'var(--shadow)' }}
             >
@@ -218,21 +334,31 @@ export default function App() {
         </div>
       )}
 
-      {view === 'rank' && <RankView days={days} onBack={() => setView('counter')} />}
+      {view === 'rank' && <RankView days={days} onBack={navBack} />}
       {view === 'history' && (
         <HistoryView
           data={data}
           stats={stats}
-          onBack={() => setView('counter')}
+          onBack={navBack}
           onChange={update}
-          onStart={() => setView('counter')}
+          onStart={navBack}
+          pushDismiss={pushDismiss}
+          replaceDismiss={replaceDismiss}
+          navBack={navBack}
         />
       )}
       {view === 'settings' && (
-        <SettingsView data={data} onBack={() => setView('counter')} onChange={update} />
+        <SettingsView
+          data={data}
+          onBack={navBack}
+          onChange={update}
+          pushDismiss={pushDismiss}
+          navBack={navBack}
+          exitToRoot={exitToRoot}
+        />
       )}
 
-      {showRelapse && <RelapseModal onCancel={() => setShowRelapse(false)} onConfirm={relapse} />}
+      {showRelapse && <RelapseModal onCancel={navBack} onConfirm={relapse} />}
     </div>
   )
 }
@@ -364,14 +490,43 @@ interface Stats {
   totalClean: number
 }
 
-function HistoryView({ data, stats, onBack, onChange, onStart }: { data: AppData; stats: Stats; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void }) {
+function HistoryView({ data, stats, onBack, onChange, onStart, pushDismiss, replaceDismiss, navBack }: { data: AppData; stats: Stats; onBack: () => void; onChange: (d: AppData) => void; onStart: () => void } & LayerNav) {
   const [confirmClear, setConfirmClear] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const longestMs = data.attempts.reduce((max, a) => Math.max(max, a.endedAt - a.startedAt), 0)
 
   const setNote = (id: string, note: string) =>
     onChange({ ...data, attempts: data.attempts.map((a) => (a.id === id ? { ...a, note } : a)) })
-  const remove = (id: string) =>
+
+  // One note editor at a time; it owns a history layer so the phone's back
+  // button cancels editing before it leaves History. Switching straight to
+  // another note re-labels the same layer instead of stacking a new one.
+  const beginEdit = (id: string) => {
+    if (editingId === id) return
+    if (editingId) replaceDismiss(`note:${editingId}`, `note:${id}`, () => setEditingId(null))
+    else pushDismiss(`note:${id}`, () => setEditingId(null))
+    setEditingId(id)
+  }
+
+  const openClear = () => {
+    setConfirmClear(true)
+    if (editingId) {
+      // The confirmation takes over the editor's history layer.
+      replaceDismiss(`note:${editingId}`, 'history-clear', () => setConfirmClear(false))
+      setEditingId(null)
+    } else {
+      pushDismiss('history-clear', () => setConfirmClear(false))
+    }
+  }
+
+  const remove = (id: string) => {
+    // If this attempt's note editor is open, consume its history layer too.
+    if (editingId === id) { setEditingId(null); navBack() }
+    // If the clear-all confirmation is open and this was the last attempt,
+    // its card unmounts with the list — consume its history layer as well.
+    else if (confirmClear && data.attempts.length === 1) navBack()
     onChange({ ...data, attempts: data.attempts.filter((a) => a.id !== id) })
+  }
 
   return (
     <div>
@@ -422,7 +577,13 @@ function HistoryView({ data, stats, onBack, onChange, onStart }: { data: AppData
                   <div className="mt-1 text-sm text-muted">
                     {formatHistoryDateTime(a.startedAt)} --&gt; {formatHistoryDateTime(a.endedAt)}
                   </div>
-                  <NoteEditor note={a.note} onSave={(note) => setNote(a.id, note)} />
+                  <NoteEditor
+                    note={a.note}
+                    editing={editingId === a.id}
+                    onBeginEdit={() => beginEdit(a.id)}
+                    onSave={(note) => setNote(a.id, note)}
+                    onEndEdit={navBack}
+                  />
                 </article>
               )
             })}
@@ -431,12 +592,12 @@ function HistoryView({ data, stats, onBack, onChange, onStart }: { data: AppData
             <div className="card mt-5 border border-red-300 p-4">
               <p className="text-sm font-medium">Clear all history? This cannot be undone.</p>
               <div className="mt-3 flex gap-2">
-                <button onClick={() => { onChange({ ...data, attempts: [] }); setConfirmClear(false) }} className="flex-1 rounded-full bg-[#e5484d] py-2.5 text-sm font-semibold text-white">Yes, clear all</button>
-                <button onClick={() => setConfirmClear(false)} className="surface-muted flex-1 rounded-full py-2.5 text-sm font-semibold">Cancel</button>
+                <button onClick={() => { onChange({ ...data, attempts: [] }); navBack() }} className="flex-1 rounded-full bg-[#e5484d] py-2.5 text-sm font-semibold text-white">Yes, clear all</button>
+                <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2.5 text-sm font-semibold">Cancel</button>
               </div>
             </div>
           ) : (
-            <button onClick={() => setConfirmClear(true)} className="mt-5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
+            <button onClick={openClear} className="mt-5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
               Clear history
             </button>
           )}
@@ -446,19 +607,18 @@ function HistoryView({ data, stats, onBack, onChange, onStart }: { data: AppData
   )
 }
 
-function NoteEditor({ note, onSave }: { note: string; onSave: (note: string) => void }) {
-  const [editing, setEditing] = useState(false)
+function NoteEditor({ note, editing, onBeginEdit, onSave, onEndEdit }: { note: string; editing: boolean; onBeginEdit: () => void; onSave: (note: string) => void; onEndEdit: () => void }) {
   const [draft, setDraft] = useState(note)
   if (!editing) {
     return note ? (
-      <button onClick={() => { setDraft(note); setEditing(true) }} className="mt-2 flex w-full items-center justify-between gap-3 py-1 text-left">
+      <button onClick={() => { setDraft(note); onBeginEdit() }} className="mt-2 flex w-full items-center justify-between gap-3 py-1 text-left">
         <span className="flex-1 text-[15px] text-muted">{note}</span>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted" aria-label="Edit note">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
         </span>
       </button>
     ) : (
-      <button onClick={() => { setDraft(''); setEditing(true) }} className="mt-2 text-sm font-medium" style={{ color: 'var(--accent)' }}>
+      <button onClick={() => { setDraft(''); onBeginEdit() }} className="mt-2 text-sm font-medium" style={{ color: 'var(--accent)' }}>
         + Add note
       </button>
     )
@@ -468,14 +628,14 @@ function NoteEditor({ note, onSave }: { note: string; onSave: (note: string) => 
       <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} autoFocus placeholder="What happened?"
         className="surface-muted w-full rounded-xl border border-theme px-3 py-2.5 text-sm outline-none" />
       <div className="mt-2 flex gap-2">
-        <button onClick={() => { onSave(draft.trim()); setEditing(false) }} className="rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>Save</button>
-        <button onClick={() => setEditing(false)} className="surface-muted rounded-full px-4 py-1.5 text-sm font-medium">Cancel</button>
+        <button onClick={() => { onSave(draft.trim()); onEndEdit() }} className="rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>Save</button>
+        <button onClick={onEndEdit} className="surface-muted rounded-full px-4 py-1.5 text-sm font-medium">Cancel</button>
       </div>
     </div>
   )
 }
 
-function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void }) {
+function SettingsView({ data, onBack, onChange, pushDismiss, navBack, exitToRoot }: { data: AppData; onBack: () => void; onChange: (d: AppData) => void; exitToRoot: () => void } & Omit<LayerNav, 'replaceDismiss'>) {
   const [habit, setHabit] = useState(data.settings.habitName)
   const habitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -521,8 +681,9 @@ function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () =>
   const deleteAll = () => {
     onChange({ currentStart: null, attempts: [], settings: { habitName: '', theme: data.settings.theme, showQuotes: true } })
     setHabit('')
-    setConfirmDelete(false)
-    onBack()
+    // One history jump back to the base entry; popstate reconciliation
+    // closes the confirmation layer and then the Settings view layer.
+    exitToRoot()
   }
 
   return (
@@ -587,11 +748,11 @@ function SettingsView({ data, onBack, onChange }: { data: AppData; onBack: () =>
             <p className="text-sm font-medium">Delete all data? Your streak, history and settings will be wiped.</p>
             <div className="mt-3 flex gap-2">
               <button onClick={deleteAll} className="flex-1 rounded-full bg-[#e5484d] py-2 text-sm font-semibold text-white">Yes, delete everything</button>
-              <button onClick={() => setConfirmDelete(false)} className="surface-muted flex-1 rounded-full py-2 text-sm font-semibold">Cancel</button>
+              <button onClick={navBack} className="surface-muted flex-1 rounded-full py-2 text-sm font-semibold">Cancel</button>
             </div>
           </div>
         ) : (
-          <button onClick={() => setConfirmDelete(true)} className="mt-2.5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
+          <button onClick={() => { setConfirmDelete(true); pushDismiss('settings-delete', () => setConfirmDelete(false)) }} className="mt-2.5 w-full rounded-full py-3 text-sm font-semibold" style={{ color: 'var(--red)' }}>
             Delete all data
           </button>
         )}
