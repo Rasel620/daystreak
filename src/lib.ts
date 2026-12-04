@@ -235,6 +235,12 @@ export function localizeDigits(value: number | string, lang: Language): string {
 export function durationLabel(ms: number, lang: Language = 'en'): string {
   const days = wholeDays(ms)
   const hours = Math.floor((ms % DAY_MS) / 3_600_000)
+  // Sub-hour durations: whole minutes, or "less than a minute" — never "0 hours".
+  if (days === 0 && hours === 0) {
+    const minutes = Math.floor(ms / 60_000)
+    if (minutes < 1) return STRINGS[lang].durationLessThanMinute
+    return STRINGS[lang].durationMinutes(minutes)
+  }
   if (lang === 'bn') {
     if (days === 0) return `${bnDigits(hours)} ঘণ্টা`
     if (hours === 0) return `${bnDigits(days)} দিন`
@@ -326,6 +332,10 @@ const en = {
   // My Rank
   reachDays: (n: number) => `Reach ${n} ${n === 1 ? 'day' : 'days'}`,
   daysAway: (n: number) => ` · ${n} ${n === 1 ? 'day' : 'days'} away`,
+  currentRank: 'Current rank',
+  // History entry durations below one hour
+  durationMinutes: (n: number) => (n === 1 ? '1 minute' : `${n} minutes`),
+  durationLessThanMinute: '< 1 minute',
   // History
   clearHistory: 'Clear history',
   statsLine: (longest: number, attempts: number, clean: number) =>
@@ -393,6 +403,9 @@ const bn: UIStrings = {
   cancel: 'বাতিল',
   reachDays: (n: number) => `${bnDigits(n)} দিন পূর্ণ করুন`,
   daysAway: (n: number) => ` · আরও ${bnDigits(n)} দিন বাকি`,
+  currentRank: 'বর্তমান র‍্যাংক',
+  durationMinutes: (n: number) => `${bnDigits(n)} মিনিট`,
+  durationLessThanMinute: '১ মিনিটের কম',
   clearHistory: 'ইতিহাস মুছুন',
   statsLine: (longest: number, attempts: number, clean: number) =>
     `সর্বোচ্চ ${bnDigits(longest)} দিন · ${bnDigits(attempts)}টি চেষ্টা · ${bnDigits(clean)}টি পরিষ্কার দিন`,

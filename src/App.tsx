@@ -358,7 +358,7 @@ export default function App() {
         </div>
       )}
 
-      {view === 'rank' && <RankView days={days} onBack={navBack} lang={lang} />}
+      {view === 'rank' && <RankView days={days} active={active} onBack={navBack} lang={lang} />}
       {view === 'history' && (
         <HistoryView
           data={data}
@@ -490,7 +490,7 @@ function SubHeader({ title, onBack, rightAction, lang }: { title: string; onBack
   )
 }
 
-function RankView({ days, onBack, lang }: { days: number; onBack: () => void; lang: Language }) {
+function RankView({ days, active, onBack, lang }: { days: number; active: boolean; onBack: () => void; lang: Language }) {
   const current = rankForDays(days)
   const s = STRINGS[lang]
   return (
@@ -517,7 +517,7 @@ function RankView({ days, onBack, lang }: { days: number; onBack: () => void; la
               </div>
               <div className="mx-auto mt-2.5 h-px w-3/5" style={{ background: 'var(--border)' }} />
               <div className="mt-2.5 text-sm text-muted">
-                {r.days === 0 ? s.startYourStreak : s.reachDays(r.days)}
+                {r.days === 0 ? (isCurrent && active ? s.currentRank : s.startYourStreak) : s.reachDays(r.days)}
                 {!achieved && r.days > 0 && s.daysAway(r.days - days)}
               </div>
             </div>
@@ -928,8 +928,8 @@ function SettingsView({ data, lang, onBack, onChange, pushDismiss, navBack, exit
             />
           </div>
           <div className="border-t" style={{ borderColor: 'var(--border)' }} />
-          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1.5">
-            <div className="min-w-0">
+          <div className="flex min-h-[52px] items-center justify-between gap-x-3 py-1.5">
+            <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold">{s.quoteToggle}</div>
               <div className="text-xs text-muted">{s.quoteToggleHelp}</div>
             </div>
